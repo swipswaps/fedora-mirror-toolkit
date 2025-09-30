@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 declare global {
   interface Window {
@@ -13,8 +13,14 @@ interface CodeViewerProps {
 
 export const CodeViewer: React.FC<CodeViewerProps> = ({ code, language }) => {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied'>('idle');
+  const preRef = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
+    // Reset scroll to top when code changes
+    if (preRef.current) {
+      preRef.current.scrollTop = 0;
+    }
+    
     if (window.Prism) {
       // Use a short timeout to allow React to render the new code before highlighting
       const timeoutId = setTimeout(() => window.Prism.highlightAll(), 0);
@@ -45,7 +51,7 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({ code, language }) => {
           {copyStatus === 'copied' ? 'Copied!' : 'Copy'}
         </button>
       </div>
-      <pre className="p-6 overflow-auto h-full !bg-[#272822] text-slate-300">
+      <pre ref={preRef} className="p-6 overflow-auto h-full !bg-[#272822] text-slate-300">
         <code className={`language-${language}`}>{code}</code>
       </pre>
     </div>

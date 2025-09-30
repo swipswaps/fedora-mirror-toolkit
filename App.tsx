@@ -17,12 +17,22 @@ const App: React.FC = () => {
   });
 
   const [activeTab, setActiveTab] = useState<'code' | 'explanation'>('explanation');
+  const [isExplanationLoading, setIsExplanationLoading] = useState(false);
 
   const handleFileSelect = useCallback((file: CodeFile) => {
+    // Prevent re-triggering load if the same file is selected
+    if (file === selectedFile) return;
+
+    setIsExplanationLoading(true);
     setSelectedFile(file);
     // Default to explanation tab when a new file is selected
     setActiveTab('explanation');
-  }, []);
+
+    // Simulate loading delay for a better user experience
+    setTimeout(() => {
+      setIsExplanationLoading(false);
+    }, 400);
+  }, [selectedFile]);
 
   const TabButton: React.FC<{
     tabName: 'code' | 'explanation';
@@ -70,17 +80,22 @@ const App: React.FC = () => {
                   </TabButton>
                 </div>
               </div>
-              <div className="flex-1 overflow-y-auto">
+              <div className="flex-1 relative">
                 {activeTab === 'code' && (
-                  <CodeViewer
-                    code={selectedFile.content}
-                    language={selectedFile.language}
-                  />
+                  <div className="absolute inset-0">
+                    <CodeViewer
+                      code={selectedFile.content}
+                      language={selectedFile.language}
+                    />
+                  </div>
                 )}
                 {activeTab === 'explanation' && (
-                  <ExplanationViewer
-                    file={selectedFile}
-                  />
+                  <div className="absolute inset-0">
+                    <ExplanationViewer
+                      file={selectedFile}
+                      isLoading={isExplanationLoading}
+                    />
+                  </div>
                 )}
               </div>
             </>

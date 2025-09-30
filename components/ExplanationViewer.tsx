@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { type CodeFile } from '../types';
 import { parseMarkdown } from '../utils/markdownParser';
 import { AskAI } from './AskAI';
+import { ExplanationSkeleton } from './ExplanationSkeleton';
 
 interface ExplanationViewerProps {
   file: CodeFile;
+  isLoading: boolean;
 }
 
 const AIBurstIcon = () => (
@@ -15,11 +17,31 @@ const AIBurstIcon = () => (
     </svg>
 );
 
-export const ExplanationViewer: React.FC<ExplanationViewerProps> = ({ file }) => {
+export const ExplanationViewer: React.FC<ExplanationViewerProps> = ({ file, isLoading }) => {
   const [isAiPanelOpen, setIsAiPanelOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // When a new file is selected, close the AI panel for a cleaner transition.
+  useEffect(() => {
+    if (isLoading) {
+      setIsAiPanelOpen(false);
+    }
+    // Reset scroll to top when file changes
+    if (containerRef.current) {
+        containerRef.current.scrollTop = 0;
+    }
+  }, [isLoading, file]);
   
+  if (isLoading) {
+    return (
+        <div ref={containerRef} className="h-full overflow-y-auto">
+            <ExplanationSkeleton />
+        </div>
+    );
+  }
+
   return (
-    <div className="p-6 md:p-8 text-slate-300 max-w-none prose-invert">
+    <div ref={containerRef} className="h-full overflow-y-auto p-6 md:p-8 text-slate-300 max-w-none prose-invert">
       <div className="prose prose-sm md:prose-base prose-slate max-w-none prose-headings:font-semibold prose-headings:text-slate-100 prose-strong:text-slate-100">
         {parseMarkdown(file.explanation)}
       </div>
