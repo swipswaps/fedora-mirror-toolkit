@@ -1,0 +1,5 @@
+{
+  "name": "Mirror Toolkit Code Explainer",
+  "description": "An interactive web application that provides a detailed breakdown and AI-powered explanation of the Fedora Mirror Toolkit's source code, component by component.",
+  "requestFramePermissions": []
+}
