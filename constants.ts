@@ -8,52 +8,145 @@ export const fileSystemData: Directory = {
       type: 'file',
       name: 'README.md',
       language: 'markdown',
-      // FIX: Escaped backticks in template literal
       content: `# Fedora Mirror Toolkit
 
-A collection of scripts and configurations to create, manage, and connect to various types of screen and application mirrors on a Fedora system.
+A collection of scripts and configurations to create, manage, and connect to various types of screen and application mirrors on a Fedora system. This toolkit turns your Fedora machine into a robust streaming server, managed by clean, modern command-line tools and integrated with systemd for reliability.
+
+## Core Concepts
+
+- **Instance**: A single, named configuration for a mirror. For example, you might have an instance named \`dev_stream\` for work and another named \`game_capture\` for play. Each instance has its own settings.
+- **Mode**: The technology used for mirroring. The toolkit supports three modes: \`ffmpeg_srt\` (high-performance video), \`xpra_desktop\` (interactive remote desktop), and \`xpra_app\` (single app forwarding).
+- **Systemd Service**: Each instance runs as a dedicated \`systemd --user\` service, ensuring it can run reliably in the background and start automatically on login.
 
 ## Features
 
-- **Multiple Modes**: Supports \`ffmpeg_srt\` for high-performance video streaming, \`xpra_desktop\` for full remote desktop, and \`xpra_app\` for single application forwarding.
+- **Multiple Modes**: Supports \`ffmpeg_srt\`, \`xpra_desktop\`, and \`xpra_app\`.
 - **Systemd Integration**: Manages mirror instances as robust systemd user services.
-- **Instance-based Configuration**: Each mirror instance has its own isolated configuration file.
-- **Interactive Setup**: A guided wizard (\`interactive_setup_mirror.sh\`) to install dependencies, set up systemd, and create your first instance.
-- **Powerful CLI**: A Python-based command-line interface (\`src/cli.py\`) for comprehensive instance management (create, start, stop, list, logs, connect, etc.).
-- **Watchdog Supervisor**: A Python watchdog script ensures that mirror instances are automatically restarted if they crash.
-- **Legacy GUI**: A simple Tkinter GUI is provided for basic instance management.
+- **Powerful CLI**: A Python-based command-line interface for all management tasks.
+- **Interactive Setup**: A guided wizard to install dependencies and create your first instance.
+- **Watchdog Supervisor**: Ensures mirror instances are automatically restarted if they crash.
+- **Legacy GUI**: A simple Tkinter GUI is provided for basic management.
 
-## Quick Start
+---
 
-1.  Clone the repository.
-2.  Make the scripts executable: \`chmod +x *.sh src/*.py\`
-3.  Run the interactive setup script: \`./interactive_setup_mirror.sh\`
-4.  Follow the prompts to install dependencies and create a new mirror instance.
-5.  Manage your instance using the CLI: \`python3 src/cli.py --help\``,
-      // FIX: Escaped backticks in template literal
+## User Guide
+
+### 1. Installation & Setup
+
+The easiest way to get started is with the interactive setup wizard.
+
+1.  Clone the repository:
+    \`git clone <repository_url> && cd fedora_mirror_toolkit\`
+
+2.  Make the setup script executable:
+    \`chmod +x interactive_setup_mirror.sh\`
+
+3.  Run the wizard. It will prompt for your password to install system dependencies (\`ffmpeg\`, \`xpra\`, etc.) and then set up the required directories and the systemd service template.
+    \`./interactive_setup_mirror.sh\`
+
+Follow the prompts. The script will handle everything from dependency installation to copying the systemd service file.
+
+### 2. Creating a Mirror Instance
+
+At the end of the setup script, you'll be prompted to create your first instance. You can also create new instances at any time using the CLI.
+
+The command is: \`python3 src/cli.py create <instance_name> --mode <mode> [options...]\`
+
+**Example 1: Create a high-performance video stream**
+This is ideal for screen sharing, streaming, or gameplay capture. It uses the Secure Reliable Transport (SRT) protocol.
+
+\`python3 src/cli.py create main_stream --mode ffmpeg_srt --ip 192.168.1.100 --srt-port 9000 --srt-passphrase "a_very_secret_phrase"\`
+
+**Example 2: Create an interactive remote desktop**
+This gives you a full, remote graphical desktop session that you can connect to from another machine.
+
+\`python3 src/cli.py create remote_desk --mode xpra_desktop --xpra-port 14501\`
+
+### 3. Managing Instances
+
+Once created, you can manage your instances using the CLI.
+
+-   **List all instances and their status:**
+    \`python3 src/cli.py list\`
+    > Output: \`- main_stream (status: inactive, disabled)\`
+    > \`- remote_desk (status: inactive, disabled)\`
+
+-   **Start, Stop, and Restart an instance:**
+    \`python3 src/cli.py start main_stream\`
+    \`python3 src/cli.py stop main_stream\`
+    \`python3 src/cli.py restart main_stream\`
+
+-   **Enable an instance to start automatically on login:**
+    \`python3 src/cli.py enable main_stream\`
+
+-   **Disable auto-start:**
+    \`python3 src/cli.py disable main_stream\`
+
+### 4. Connecting to Your Mirror
+
+-   **From the Server (Toolkit Helpers)**: You can use the built-in \`connect\` command to launch a local client for testing.
+    \`python3 src/cli.py connect main_stream\`
+
+-   **From a Client Machine (Manual Connection)**:
+    -   **For \`ffmpeg_srt\`**: You need a player that supports SRT, like \`ffplay\` or VLC. The server *calls* the client, so the client must be listening first.
+        \`ffplay -i "srt://0.0.0.0:9000?mode=listener&passphrase=a_very_secret_phrase"\`
+
+    -   **For \`xpra\`**: Use the Xpra client to attach to the server.
+        \`xpra attach tcp:192.168.1.100:14501\`
+
+### 5. Troubleshooting
+
+-   **Check the logs**:
+    -   To see the most recent logs: \`python3 src/cli.py logs main_stream\`
+    -   To follow logs in real-time: \`python3 src/cli.py logs main_stream --follow\`
+
+-   **Run a connectivity test**:
+    This script checks if the service is running and if the correct network ports are open.
+    \`./test_connectivity.sh main_stream\`
+
+### 6. Deleting an Instance
+
+This is a destructive action that will stop, disable, and permanently delete the instance's configuration file.
+
+\`python3 src/cli.py delete main_stream\`
+
+---
+
+## How It Works: A Look Under the Hood
+
+The toolkit has a layered architecture for reliability:
+
+1.  **Systemd (\`mirror@.service\`)**: The OS service manager. Its only job is to start/stop the \`watchdog.py\` script for a given instance. If the watchdog itself crashes, systemd restarts it.
+2.  **Watchdog (\`watchdog.py\`)**: A Python supervisor. It starts the \`start_instance.sh\` script, monitors it, and restarts it with an exponential backoff if it fails. It also captures all log output.
+3.  **Dispatcher (\`start_instance.sh\`)**: A simple shell script that reads the \`MODE\` from the instance's \`.env\` file and executes the appropriate specialized script.
+4.  **Mode Scripts (\`start_ffmpeg_srt.sh\`, \`start_xpra_mode.sh\`)**: These are the final scripts that actually run \`ffmpeg\` or \`xpra\` with the correct parameters from the \`.env\` file.`,
       explanation: `### AI-Powered Explanation: README.md
 
 **Primary Purpose:**
-This file serves as the main entry point for any developer or user interacting with the Fedora Mirror Toolkit. Its goal is to provide a high-level overview of the project, its capabilities, and a clear, concise guide to getting started.
+This file serves as the comprehensive user manual for the Fedora Mirror Toolkit. It has been structured to guide a user from zero knowledge to proficiently using the toolkit for creating, managing, and troubleshooting mirror instances. It acts as both a quick-start guide and a detailed reference.
 
 **Key Sections & Logic:**
 
-1.  **Project Title:** Clearly identifies the project as the "Fedora Mirror Toolkit."
+1.  **High-Level Introduction**:
+    *   **Core Concepts**: This section immediately defines the key terms (\`Instance\`, \`Mode\`, \`Systemd Service\`) to establish a shared vocabulary, preventing user confusion.
+    *   **Features**: Provides a quick, scannable list of the toolkit's capabilities, similar to the original README, to sell the project's value.
 
-2.  **Core Features:** This section is crucial for quickly communicating the value proposition of the toolkit. It highlights:
-    *   **Versatility (\`Multiple Modes\`)**: Explains the different use cases the toolkit supports (video streaming, remote desktop, app forwarding).
-    *   **Robustness (\`Systemd Integration\`, \`Watchdog Supervisor\`)**: Assures the user that the instances are managed reliably as background services.
-    *   **Configuration (\`Instance-based\`)**: Details the clean separation of settings for different mirror setups.
-    *   **Usability (\`Interactive Setup\`, \`Powerful CLI\`)**: Shows the user that the toolkit is designed to be easy to set up and manage.
+2.  **User Guide**: This is the core of the document, structured as a step-by-step tutorial.
+    *   **Installation & Setup**: Provides clear, numbered steps for the initial setup, focusing on the user-friendly \`interactive_setup_mirror.sh\` wizard.
+    *   **Creating an Instance**: Goes beyond just mentioning the command. It provides two distinct, practical examples (\`ffmpeg_srt\` for video streaming, \`xpra_desktop\` for remote work) that cover the primary use cases and show how different options are used.
+    *   **Managing Instances**: Systematically lists the core lifecycle commands (\`list\`, \`start\`, \`stop\`, \`enable\`, \`disable\`) with simple examples, covering the day-to-day workflow.
+    *   **Connecting to Your Mirror**: Crucially, this section explains the client-side actions required to actually *view* the mirror, a vital piece of information missing from a simple quick-start. It explains the difference between connecting to SRT and Xpra.
+    *   **Troubleshooting**: Empowers the user by showing them the primary tools for self-service problem-solving: checking logs (\`logs\` command) and running diagnostics (\`test_connectivity.sh\`).
+    *   **Deleting an Instance**: Documents the destructive but necessary \`delete\` command, ensuring users know how to clean up instances.
 
-3.  **Quick Start Guide:** This is the most actionable part of the README. It provides a simple, numbered-step process to get the toolkit up and running. This reduces the barrier to entry and encourages users to try the software.
+3.  **Deeper Dive (\`How It Works\`)**:
+    *   This section provides a simplified overview of the toolkit's layered architecture. By explaining the roles of \`systemd\`, the \`watchdog\`, and the various scripts, it gives advanced users the context they need to understand the system's behavior and reliability.
 
 **Interaction with Other Files:**
-*   It directly references \`interactive_setup_mirror.sh\` as the primary method for initial setup.
-*   It points users to the \`src/cli.py\` script as the main tool for ongoing management, establishing it as the recommended interface over the legacy GUI.
+*   It is the primary documentation and references nearly every user-facing script in the repository: \`interactive_setup_mirror.sh\`, \`src/cli.py\`, and \`test_connectivity.sh\`. It explains the *purpose* of these scripts from a user's perspective.
 
 **Overall Role:**
-The README is the "front door" of the repository. It sets expectations, explains the "why" and "what" of the project, and provides the essential first steps for any user. A well-written README is critical for project adoption and usability.`
+Compared to a basic README, this file has been elevated to a full-fledged **user guide**. Its structure is intuitive, following the natural lifecycle of a user's interaction with the software: install, create, manage, connect, troubleshoot, and delete. This makes the project significantly more accessible and reduces the learning curve for new users.`
     },
     {
         type: 'file',
